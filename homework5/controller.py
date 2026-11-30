@@ -157,8 +157,10 @@ class Boundary(Behavior):
             x0, x1, y0, y1 = ctl.region
             c = np.array([(x0 + x1) / 2, (y0 + y1) / 2]) - ctl.loc.x[:2]
             self.phase = 'turn'
-            return Command('turn', angle=wrap_angle(math.atan2(c[1], c[0]) - ctl.loc.x[2]),
-                           source=self.name)
+            step = math.radians(self.c.get('max_turn_step_deg', 180.0))
+            a = wrap_angle(math.atan2(c[1], c[0]) - ctl.loc.x[2])
+            # first step back toward the center; Coverage then re-aligns in steps
+            return Command('turn', angle=max(-step, min(step, a)), source=self.name)
         if ctl.turning:
             return Command('hold', source=self.name)
         if self.phase == 'turn':
@@ -285,8 +287,11 @@ class Coverage(Behavior):
                 if abs(eh) < math.radians(self.c['min_turn_deg']):
                     self.phase = 'drive'
                 else:
+                    step = math.radians(self.c.get('max_turn_step_deg', 180.0))
+                    if abs(eh) > step:          # long spins overshoot: turn in steps,
+                        self.tries -= 1         # look at the tags after each one
                     self.phase = 'settle_after_turn'
-                    return Command('turn', angle=eh, source=self.name)
+                    return Command('turn', angle=max(-step, min(step, eh)), source=self.name)
             else:
                 self.phase = 'drive'
         if self.phase == 'settle_after_turn':      # the turn has finished

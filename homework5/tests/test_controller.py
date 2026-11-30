@@ -44,7 +44,8 @@ def test_boundary_turns_back_when_estimate_leaves_region(cfg):
     ctl.loc.x[:] = [x1 + 0.10, (y0 + y1) / 2, 0.0]       # outside, heading outward
     cmd = ctl.tick(0.05)
     assert ctl.active == 'BOUNDARY' and cmd.kind == 'turn'
-    assert abs(abs(cmd.angle) - math.pi) < 0.3           # back toward the center
+    # first step back toward the center, limited to the longest safe spin
+    assert abs(cmd.angle) == pytest.approx(math.radians(cfg['control']['max_turn_step_deg']))
 
 
 def test_relocalize_solves_pose_from_two_tags(cfg):

@@ -102,7 +102,10 @@ control:
   k_crosstrack: 4.0          # desired heading = row heading - atan(k_crosstrack * cross-track)
   align_tol_deg: 6.0         # turn in place before driving if the heading error is larger
   realign_deg: 25.0          # stop and turn in place if the heading error grows beyond this
-  max_align_tries: 4
+  max_align_tries: 8          # a 90 deg turn takes 3 steps + a correction
+  max_turn_step_deg: 35.0    # longest single in-place turn. Field test 2026-11-30: a
+                             # 90 deg spin turned ~150 deg (long spins speed up and
+                             # coast); HW3 showed spins <= 35 deg follow the model
   spin_rate_deg_s: 100.0     # in-place turn rate used to time a turn (HW3 field: ~100 deg/s)
   min_turn_deg: 3.0          # smaller corrections are not commanded (static friction)
   settle_s: 0.4              # wait after a turn before trusting images
@@ -110,8 +113,9 @@ control:
   stamp_margin_s: 0.3        # ignore images captured < this long after a turn ended
   reloc_pos_std_m: 0.05      # Relocalize when the position 1-sigma exceeds this ...
   reloc_yaw_std_deg: 8.0     # ... or the heading 1-sigma exceeds this (a turn adds ~6 deg) ...
-  reloc_reject_streak: 15    # ... or this many detections in a row were gated out
-  reloc_step_deg: 45.0       # search turn between two looks
+  reloc_reject_streak: 6     # ... or this many detections in a row were gated out
+                             # (15 let the rover drive into a wall on 2026-11-30)
+  reloc_step_deg: 35.0       # search turn between two looks (<= max_turn_step_deg)
   reloc_max_steps: 16        # two full turns, then give up (Stop)
   boundary_tol_m: 0.05       # Boundary fires when the estimate leaves the virtual region by more
   max_run_s: 900.0
@@ -131,6 +135,10 @@ simulation:
   cw_turn_extra_std_deg: 1.60
   turn_scale_std: 0.03       # proportional turn error per turn
   turn_pos_std_m: 0.014      # pivot shift per turn
+  # Long spins speed up and coast: field test 2026-11-30, a 0.9 s (90 deg) CCW
+  # spin turned ~150 deg. Extra rotation = rate x (duration - onset), same sign.
+  long_spin_onset_s: 0.35
+  long_spin_extra_deg_s: 110.0
   frame_rate_hz: 10.4        # HW3 apriltag rate
   latency_median_s: 0.27     # HW3 image age: median 0.27 s, 95 % 0.51 s (lognormal)
   latency_p95_s: 0.51
