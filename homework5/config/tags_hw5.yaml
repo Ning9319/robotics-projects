@@ -1,8 +1,8 @@
 # HW5 apriltag_ros detector settings (same tags and detector as HW2-HW4).
 # Lists all 13 tag36h11 IDs we own (0-12): the professor's 0-5, 7-9 and the
 # printed 6, 10, 11, 12. Tags not in this list are DROPPED by apriltag_ros
-# (apriltag_ros/src/AprilTagNode.cpp). Which 12 are on the walls is set in
-# homework5/config.yaml; a detected ID that is not in that map is ignored.
+# (apriltag_ros/src/AprilTagNode.cpp). The field uses IDs 1-12 (homework5/config.yaml);
+# ID 0 is detected but ignored by the node, so keep it out of the camera's view anyway.
 /**:
   ros__parameters:
     image_transport: raw

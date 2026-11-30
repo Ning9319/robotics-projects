@@ -2,21 +2,20 @@
 # World frame: origin = lower-left floor corner, +x along the wall with tags 9/11/8,
 # +y along the wall with tags 1/0/2 (same frame as HW4). Units: m, deg.
 
-data_status: DESIGN_NOT_MEASURED   # tag positions are design values; replace with tape measurements
+data_status: PLACED_PER_DESIGN   # field built to these values on 2026-11-30 (8 ft, tags 1-12); refine with tape measurements if needed
 
 field:
   side_m: 2.44            # 8 ft x 8 ft, approved by the professor (HW3/HW4 field)
 
-# 12 uniquely identifiable tag36h11 tags, 3 per wall (handout layout).
+# 12 uniquely identifiable tag36h11 tags, IDs 1-12, 3 per wall (handout layout).
 # Corner-side tags reuse HW4 positions (0.42 m from the corners); the 4 wall
-# mid-points are new. Which spare ID goes on which wall is still open: change
-# the IDs here once the tags are on the wall.
+# mid-points are the printed IDs 6, 10, 11, 12 (decided 2026-11-30). ID 0 is not used.
 landmarks:
   tag_size_m: 0.165       # black square edge = apriltag_ros `size`
   center_height_m: 0.14   # tag center above the floor (HW4 measured)
   tags:
     1:  {x: 0.00, y: 0.42, facing: '+x'}
-    0:  {x: 0.00, y: 1.22, facing: '+x'}   # new, mid-point of wall x = 0
+    12: {x: 0.00, y: 1.22, facing: '+x'}   # new, mid-point of wall x = 0
     2:  {x: 0.00, y: 2.02, facing: '+x'}
     3:  {x: 0.42, y: 2.44, facing: '-y'}
     6:  {x: 1.22, y: 2.44, facing: '-y'}   # new, mid-point of wall y = 2.44
