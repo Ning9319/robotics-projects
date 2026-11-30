@@ -1,0 +1,18 @@
+HW1 model: speed_per_cmd 1.31, spin_cmd 0.35, trim 0.04, CCW 100 deg/s +0.0 deg coast, CW 132 deg/s +3.2 deg coast, drive wheel base 1.55 m, max steer 0.1
+Plan: 2 of 27 rows, spacing 8.0 cm, region x 0.30-2.14 y 0.18-2.26 m
+START POSE (place the robot here): x 0.300 m, y 0.180 m, heading 0.0 deg
+MODE: DRIVE ENABLED
+Logs: /home/ubuntu/ros2_ws/src/robotics-projects/homework5/output/runs/test_rows2
+INIT: (0.300, 0.180) m +0.0 deg, std (2.0, 2.0) cm 3.0 deg, 0 updates / 0 rejected; tags seen [], visibility model predicts [7, 10]
+INIT: (0.319, 0.160) m +1.6 deg, std (0.5, 1.4) cm 0.4 deg, 22 updates / 0 rejected; tags seen [5, 7, 10, 11], visibility model predicts [7, 10]
+Tags alone put the robot 5.9 cm / 2.4 deg from the planned start pose
+START: (0.321, 0.152) m +1.8 deg, std (0.4, 1.2) cm 0.4 deg, 40 updates / 0 rejected; tags seen [5, 7, 10, 11], visibility model predicts [7, 10]
+[   7.6s] COVERAGE: turn +89.7 deg (0.90 s)
+EVENT (10.05, 'relocalize', 'std [0.02, 0.018, 0.102], rejected 15')
+EVENT (12.45, 'relocalize', 'solved pose [2.15, 0.183, 2.65] from 3 tags')
+[  12.5s] COVERAGE: turn -59.6 deg (0.43 s)
+[  13.9s] COVERAGE: turn +10.4 deg (0.10 s)
+[  15.0s] COVERAGE: turn +88.8 deg (0.89 s)
+EVENT (19.0, 'relocalize', 'std [0.037, 0.051, 0.102], rejected 9')
+Interrupted -- stopping motors.
+Saved run to /home/ubuntu/ros2_ws/src/robotics-projects/homework5/output/runs/test_rows2

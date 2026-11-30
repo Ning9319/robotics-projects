@@ -1,0 +1,29 @@
+{
+  "finished": "interrupted",
+  "time_s": 23.107729196548462,
+  "legs_done": 2,
+  "legs_total": 3,
+  "relocalize_events": 2,
+  "boundary_events": 0,
+  "ekf_updates": 16,
+  "ekf_rejected": 9,
+  "frames": 120,
+  "frames_used": 76,
+  "events": [
+    [
+      10.05,
+      "relocalize",
+      "std [0.02, 0.018, 0.102], rejected 15"
+    ],
+    [
+      12.45,
+      "relocalize",
+      "solved pose [2.15, 0.183, 2.65] from 3 tags"
+    ],
+    [
+      19.0,
+      "relocalize",
+      "std [0.037, 0.051, 0.102], rejected 9"
+    ]
+  ]
+}

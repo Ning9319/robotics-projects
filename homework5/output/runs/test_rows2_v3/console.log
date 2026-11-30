@@ -1,0 +1,21 @@
+HW1 model: speed_per_cmd 1.31, spin_cmd 0.35, trim 0.04, CCW 100 deg/s +0.0 deg coast, CW 132 deg/s +3.2 deg coast, drive wheel base 1.55 m, max steer 0.1
+Plan: 2 of 27 rows, spacing 8.0 cm, region x 0.30-2.14 y 0.18-2.26 m
+START POSE (place the robot here): x 0.300 m, y 0.180 m, heading 0.0 deg
+MODE: DRIVE ENABLED
+Logs: /home/ubuntu/ros2_ws/src/robotics-projects/homework5/output/runs/test_rows2_v3
+INIT: (0.300, 0.180) m +0.0 deg, std (2.0, 2.0) cm 3.0 deg, 0 updates / 0 rejected; tags seen [], visibility model predicts [7, 10]
+INIT: (0.312, 0.168) m +2.0 deg, std (0.7, 1.6) cm 0.5 deg, 10 updates / 0 rejected; tags seen [5, 7, 10, 11], visibility model predicts [7, 10]
+Tags alone put the robot 5.5 cm / 3.0 deg from the planned start pose
+START: (0.327, 0.128) m +3.1 deg, std (0.6, 1.7) cm 0.5 deg, 32 updates / 0 rejected; tags seen [5, 7, 10, 11], visibility model predicts [7, 10]
+[   7.7s] COVERAGE: turn +35.0 deg (commanded +22.6 deg, 0.23 s)
+[   9.2s] COVERAGE: turn +35.0 deg (commanded +22.6 deg, 0.23 s)
+[  10.2s] COVERAGE: turn +30.8 deg (commanded +19.9 deg, 0.20 s)
+[  12.2s] COVERAGE: turn +35.0 deg (commanded +22.6 deg, 0.23 s)
+[  13.6s] COVERAGE: turn +35.0 deg (commanded +22.8 deg, 0.23 s)
+EVENT (13.602, 'spin_gain', 'CCW turn +22.6 deg commanded -> +33.4 deg; gain 1.55 -> 1.54')
+[  15.2s] COVERAGE: turn +23.1 deg (commanded +15.3 deg, 0.15 s)
+EVENT (15.15, 'spin_gain', 'CCW turn +22.8 deg commanded -> +32.5 deg; gain 1.54 -> 1.51')
+EVENT (16.151, 'spin_gain', 'CCW turn +15.3 deg commanded -> +18.5 deg; gain 1.51 -> 1.45')
+EVENT (23.751, 'coverage', 'all legs done')
+FINISHED: done after 26.8 s, 3/3 legs
+Saved run to /home/ubuntu/ros2_ws/src/robotics-projects/homework5/output/runs/test_rows2_v3

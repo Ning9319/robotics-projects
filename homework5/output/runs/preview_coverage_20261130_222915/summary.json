@@ -1,0 +1,13 @@
+{
+  "finished": "interrupted",
+  "time_s": 11.02072787284851,
+  "legs_done": 0,
+  "legs_total": 53,
+  "relocalize_events": 0,
+  "boundary_events": 0,
+  "ekf_updates": 216,
+  "ekf_rejected": 0,
+  "frames": 108,
+  "frames_used": 108,
+  "events": []
+}

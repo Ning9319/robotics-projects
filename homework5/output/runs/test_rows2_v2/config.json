@@ -1,0 +1,270 @@
+{
+  "args": {
+    "drive": true,
+    "config": "/home/ubuntu/ros2_ws/src/robotics-projects/homework5/config.yaml",
+    "label": "test_rows2_v2",
+    "rows": 2,
+    "start": null,
+    "init_observe": 3.0,
+    "init_from_tags": true,
+    "max_run_s": null,
+    "speed": null,
+    "speed_per_cmd": null,
+    "trim": null,
+    "drive_wheel_base": null,
+    "spin_offset_deg": null,
+    "cw_offset_deg": null
+  },
+  "config": {
+    "data_status": "PLACED_PER_DESIGN",
+    "field": {
+      "side_m": 2.44
+    },
+    "landmarks": {
+      "tag_size_m": 0.165,
+      "center_height_m": 0.14,
+      "tags": {
+        "1": {
+          "x": 0.0,
+          "y": 0.42,
+          "facing": "+x"
+        },
+        "12": {
+          "x": 0.0,
+          "y": 1.22,
+          "facing": "+x"
+        },
+        "2": {
+          "x": 0.0,
+          "y": 2.02,
+          "facing": "+x"
+        },
+        "3": {
+          "x": 0.42,
+          "y": 2.44,
+          "facing": "-y"
+        },
+        "6": {
+          "x": 1.22,
+          "y": 2.44,
+          "facing": "-y"
+        },
+        "4": {
+          "x": 2.02,
+          "y": 2.44,
+          "facing": "-y"
+        },
+        "5": {
+          "x": 2.44,
+          "y": 2.02,
+          "facing": "-x"
+        },
+        "10": {
+          "x": 2.44,
+          "y": 1.22,
+          "facing": "-x"
+        },
+        "7": {
+          "x": 2.44,
+          "y": 0.42,
+          "facing": "-x"
+        },
+        "8": {
+          "x": 2.02,
+          "y": 0.0,
+          "facing": "+y"
+        },
+        "11": {
+          "x": 1.22,
+          "y": 0.0,
+          "facing": "+y"
+        },
+        "9": {
+          "x": 0.42,
+          "y": 0.0,
+          "facing": "+y"
+        }
+      }
+    },
+    "robot": {
+      "length_m": 0.175,
+      "width_m": 0.17,
+      "radius_m": 0.123,
+      "wall_buffer_m": 0.02
+    },
+    "camera": {
+      "position_m": [
+        0.09,
+        0.0,
+        0.125
+      ],
+      "width_px": 1280,
+      "height_px": 720,
+      "fx": 628.505,
+      "fy": 629.522,
+      "cx": 625.305,
+      "cy": 331.701
+    },
+    "detection": {
+      "image_margin_px": 5,
+      "max_range_m": 2.5,
+      "max_view_deg": 60.0
+    },
+    "coverage": {
+      "swath_m": 0.17,
+      "lateral_error_m": 0.044,
+      "end_error_m": 0.04,
+      "min_visible_tags": 1,
+      "row_direction": "x",
+      "inset_row_ends_m": 0.3,
+      "inset_sides_m": 0.18,
+      "start_corner": [
+        "low",
+        "low"
+      ]
+    },
+    "execution": {
+      "speed_m_s": 0.25,
+      "turn_rate_deg_s": 100.0,
+      "per_turn_overhead_s": 1.5
+    },
+    "localization": {
+      "var_forward_per_m": 0.00171,
+      "var_lateral_per_m": 0.00027,
+      "var_heading_per_m": 0.00059,
+      "var_heading_per_rad": 0.0016,
+      "turn_heading_std_deg": 5.0,
+      "turn_pos_std_m": 0.014,
+      "iekf_iterations": 1,
+      "range_std_base_m": 0.01,
+      "range_std_per_m": 0.0034,
+      "bearing_std_deg": 1.0,
+      "gate_chi2": 9.21,
+      "latency_std_s": 0.05,
+      "max_image_age_s": 0.8
+    },
+    "control": {
+      "tick_hz": 20,
+      "drive_speed_m_s": 0.25,
+      "max_omega_drive": 0.17,
+      "k_heading": 2.0,
+      "k_crosstrack": 4.0,
+      "align_tol_deg": 6.0,
+      "realign_deg": 25.0,
+      "max_align_tries": 8,
+      "max_turn_step_deg": 35.0,
+      "spin_rate_deg_s": 100.0,
+      "min_turn_deg": 3.0,
+      "settle_s": 0.4,
+      "observe_s": 1.0,
+      "stamp_margin_s": 0.3,
+      "reloc_pos_std_m": 0.05,
+      "reloc_yaw_std_deg": 8.0,
+      "reloc_reject_streak": 6,
+      "reloc_step_deg": 35.0,
+      "reloc_max_steps": 16,
+      "boundary_tol_m": 0.05,
+      "max_run_s": 900.0
+    },
+    "simulation": {
+      "speed_scale": 0.953,
+      "speed_scale_std": 0.01,
+      "drift_deg_per_m": 0.5,
+      "heading_noise_deg_per_sqrt_m": 0.9,
+      "lateral_noise_m_per_sqrt_m": 0.011,
+      "steer_gain": 1.0,
+      "steer_gain_std": 0.15,
+      "ccw_turn_extra_deg": 2.55,
+      "ccw_turn_extra_std_deg": 2.26,
+      "cw_turn_extra_deg": -4.95,
+      "cw_turn_extra_std_deg": 1.6,
+      "turn_scale_std": 0.03,
+      "turn_pos_std_m": 0.014,
+      "long_spin_onset_s": 0.35,
+      "long_spin_extra_deg_s": 110.0,
+      "frame_rate_hz": 10.4,
+      "latency_median_s": 0.27,
+      "latency_p95_s": 0.51,
+      "timestamp_noise_s": 0.03,
+      "range_std_base_m": 0.005,
+      "range_std_per_m": 0.0017,
+      "bearing_std_deg": 0.5,
+      "bearing_bias_deg": 0.3,
+      "dropout": 0.05
+    },
+    "motor": {
+      "hw1_calibration": "homework1/config/ballroom.yaml",
+      "trim": 0.04,
+      "drive_wheel_base_m": 1.55,
+      "spin_offset_deg": 0.0,
+      "cw_offset_deg": 3.2,
+      "max_steer_cmd": 0.1,
+      "min_pulse_s": 0.1,
+      "bearing_offset_deg": -1.0
+    }
+  },
+  "plan": {
+    "region": [
+      0.3,
+      2.14,
+      0.18,
+      2.26
+    ],
+    "row_direction": "x",
+    "n_rows": 27,
+    "spacing_m": 0.08,
+    "max_spacing_m": 0.082,
+    "path_length_m": 51.76,
+    "n_turns": 52,
+    "est_time_s": 331.8,
+    "guaranteed_rect": [
+      0.2525,
+      2.1875,
+      0.139,
+      2.301
+    ],
+    "guaranteed_area_m2": 4.183,
+    "field_area_m2": 5.954,
+    "guarantee_holds": true
+  },
+  "waypoints": [
+    {
+      "x": 0.3,
+      "y": 0.18,
+      "yaw": 0.0,
+      "kind": "row_start",
+      "row": 0
+    },
+    {
+      "x": 2.14,
+      "y": 0.18,
+      "yaw": 0.0,
+      "kind": "row_end",
+      "row": 0
+    },
+    {
+      "x": 2.14,
+      "y": 0.26,
+      "yaw": 3.141592653589793,
+      "kind": "row_start",
+      "row": 1
+    },
+    {
+      "x": 0.3,
+      "y": 0.26,
+      "yaw": 3.141592653589793,
+      "kind": "row_end",
+      "row": 1
+    }
+  ],
+  "hw1_model": {
+    "speed_per_cmd": 1.31,
+    "wheel_base": 0.526,
+    "drive_cmd": 0.2,
+    "spin_cmd": 0.35,
+    "trim": 0.04,
+    "spin_offset": 0.0,
+    "cw_wheel_base": 0.397,
+    "cw_offset": 3.2
+  }
+}

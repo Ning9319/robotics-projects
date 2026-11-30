@@ -1,0 +1,49 @@
+{
+  "finished": "interrupted",
+  "time_s": 61.5734646320343,
+  "legs_done": 2,
+  "legs_total": 3,
+  "relocalize_events": 3,
+  "boundary_events": 0,
+  "ekf_updates": 15,
+  "ekf_rejected": 0,
+  "frames": 401,
+  "frames_used": 110,
+  "events": [
+    [
+      0.055,
+      "relocalize",
+      "std [0.027, 0.071, 0.039], rejected 0"
+    ],
+    [
+      18.9,
+      "relocalize",
+      "std [0.041, 0.038, 0.226], rejected 18"
+    ],
+    [
+      29.803,
+      "relocalize",
+      "solved pose [2.091, 0.268, 1.581] from 2 tags"
+    ],
+    [
+      32.652,
+      "relocalize",
+      "solved pose [2.108, 0.259, 2.547] from 3 tags"
+    ],
+    [
+      34.55,
+      "relocalize",
+      "std [0.029, 0.032, 0.096], rejected 7"
+    ],
+    [
+      51.15,
+      "relocalize",
+      "solved pose [1.865, 0.237, 1.871] from 2 tags"
+    ],
+    [
+      54.05,
+      "relocalize",
+      "solved pose [1.96, 0.243, 2.826] from 2 tags"
+    ]
+  ]
+}
