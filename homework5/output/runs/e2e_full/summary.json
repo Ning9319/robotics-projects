@@ -1,0 +1,19 @@
+{
+  "finished": "done",
+  "time_s": 319.3150682449341,
+  "legs_done": 53,
+  "legs_total": 53,
+  "relocalize_events": 0,
+  "boundary_events": 0,
+  "ekf_updates": 4859,
+  "ekf_rejected": 0,
+  "frames": 2882,
+  "frames_used": 2167,
+  "events": [
+    [
+      316.099,
+      "coverage",
+      "all legs done"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "seed": 1,
+  "finished": "done",
+  "time_s": 321.05,
+  "legs_done": 53,
+  "legs_total": 53,
+  "coverage_guaranteed_rect_pct": 100.0,
+  "coverage_region_pct": 100.0,
+  "coverage_field_pct": 78.06,
+  "max_row_crosstrack_m": 0.029,
+  "p99_row_crosstrack_m": 0.024,
+  "max_estimate_error_m": 0.0583,
+  "mean_estimate_error_m": 0.0108,
+  "relocalize_events": 0,
+  "boundary_events": 0,
+  "wall_contact_ticks": 0,
+  "frames_used_pct": 73.5,
+  "events": [
+    [
+      320.95,
+      "coverage",
+      "all legs done"
+    ]
+  ]
+}

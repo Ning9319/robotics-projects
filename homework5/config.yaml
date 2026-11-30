@@ -1,0 +1,155 @@
+# HW5 roomba-style coverage: field, landmarks, robot, camera, coverage parameters.
+# World frame: origin = lower-left floor corner, +x along the wall with tags 9/11/8,
+# +y along the wall with tags 1/0/2 (same frame as HW4). Units: m, deg.
+
+data_status: DESIGN_NOT_MEASURED   # tag positions are design values; replace with tape measurements
+
+field:
+  side_m: 2.44            # 8 ft x 8 ft, approved by the professor (HW3/HW4 field)
+
+# 12 uniquely identifiable tag36h11 tags, 3 per wall (handout layout).
+# Corner-side tags reuse HW4 positions (0.42 m from the corners); the 4 wall
+# mid-points are new. Which spare ID goes on which wall is still open: change
+# the IDs here once the tags are on the wall.
+landmarks:
+  tag_size_m: 0.165       # black square edge = apriltag_ros `size`
+  center_height_m: 0.14   # tag center above the floor (HW4 measured)
+  tags:
+    1:  {x: 0.00, y: 0.42, facing: '+x'}
+    0:  {x: 0.00, y: 1.22, facing: '+x'}   # new, mid-point of wall x = 0
+    2:  {x: 0.00, y: 2.02, facing: '+x'}
+    3:  {x: 0.42, y: 2.44, facing: '-y'}
+    6:  {x: 1.22, y: 2.44, facing: '-y'}   # new, mid-point of wall y = 2.44
+    4:  {x: 2.02, y: 2.44, facing: '-y'}
+    5:  {x: 2.44, y: 2.02, facing: '-x'}
+    10: {x: 2.44, y: 1.22, facing: '-x'}   # new, mid-point of wall x = 2.44
+    7:  {x: 2.44, y: 0.42, facing: '-x'}
+    8:  {x: 2.02, y: 0.00, facing: '+y'}
+    11: {x: 1.22, y: 0.00, facing: '+y'}   # new, mid-point of wall y = 0
+    9:  {x: 0.42, y: 0.00, facing: '+y'}
+
+robot:
+  length_m: 0.175
+  width_m: 0.170
+  radius_m: 0.123         # half-diagonal: footprint while turning in place
+  wall_buffer_m: 0.02     # extra physical buffer beyond radius_m
+
+# Robot reference point = ground point 9 cm behind the camera lens (HW2/HW3).
+# Extrinsics from homework2/check_localization.py (camera looks along robot +x, no pitch).
+camera:
+  position_m: [0.09, 0.0, 0.125]
+  # Intrinsics from homework2/calibration/camera_intrinsics.yaml (1280x720).
+  # HW3 logs match a pinhole (rectified) model: the largest detected tag-center
+  # bearing is ~43 deg at 1-2 m, i.e. the whole tag inside a 45.5 deg half-FOV.
+  width_px: 1280
+  height_px: 720
+  fx: 628.505
+  fy: 629.522
+  cx: 625.305
+  cy: 331.701
+
+# Detection limits used by the visibility model (and by the localizer filter).
+detection:
+  image_margin_px: 5      # all 4 tag corners at least this far inside the image
+  max_range_m: 2.5        # longest calibrated range (HW3 sensor calibration)
+  max_view_deg: 60.0      # HW3 --max-view-deg: more oblique detections rejected
+
+coverage:
+  swath_m: 0.17           # cleaned width = robot width (decision 2026-11-30)
+  lateral_error_m: 0.044  # e: placeholder = HW3 max cross-track error; re-measure on HW5 runs
+  end_error_m: 0.04       # along-row error at a row end (<= 0.24 m dead reckoning + localization)
+  min_visible_tags: 1     # localization requirement used to derive the boundary
+  # Virtual boundary for the robot reference point (visibility.py analysis):
+  row_direction: x        # rows parallel to x (symmetric layout: x and y are equivalent)
+  inset_row_ends_m: 0.30  # decision 2026-11-30: <= 0.24 m blind driving at row ends
+  inset_sides_m: 0.18     # robot radius 0.123 + 2 cm buffer + ~4 cm localization error (sim: 0.143 let in-place turns touch the wall)
+  start_corner: [low, low]   # first row starts at (min along-row, min across-row)
+
+# Nominal execution speeds, only for the time estimate (HW1 model: 0.2 cmd x 1.31,
+# HW3 data: drives ~4.7% short; spins ~100 deg/s).
+execution:
+  speed_m_s: 0.25
+  turn_rate_deg_s: 100.0
+  per_turn_overhead_s: 1.5  # settle + look for tags after each 90 deg turn
+
+# EKF localization against the known map (localizer.py).
+# Q: HW3 field data (homework3/output/q_estimate.json) x2, which gave consistent
+# NIS in homework3/replay.py. R: HW3 sensor calibration x2 (HW3 --r-scale 2).
+localization:
+  var_forward_per_m: 0.00171
+  var_lateral_per_m: 0.00027
+  var_heading_per_m: 0.00059
+  var_heading_per_rad: 0.0016 # proportional turn error ~3 % (HW3: 0.0473 came from short
+                             # 11-29 deg spins, mostly their fixed bias; 0.0473 x 90 deg = 15.6 deg
+                             # made the EKF lock onto wrong headings in simulation)
+  turn_heading_std_deg: 5.0  # extra heading std per in-place turn (HW3: CCW +2.6, CW -5.0 deg bias)
+  turn_pos_std_m: 0.014      # extra position std per in-place turn (skid-steer pivot shift)
+  iekf_iterations: 1         # 1 = plain EKF. 3 (iterated EKF) was much worse in a 12-seed sim A/B test
+  range_std_base_m: 0.010
+  range_std_per_m: 0.0034
+  bearing_std_deg: 1.0
+  gate_chi2: 9.21            # 2 DoF, 99 %
+  # Camera latency (HW3 square_final: image age median 0.27 s, 95 % 0.51 s).
+  # Detections are applied at the pose where the image was taken.
+  latency_std_s: 0.05        # uncertainty of the image timestamp, adds to R while moving
+  max_image_age_s: 0.8       # older detections are dropped
+
+# Subsumption controller (controller.py). Priority: Stop > Boundary > Relocalize > Coverage.
+control:
+  tick_hz: 20
+  drive_speed_m_s: 0.25      # commanded forward speed on rows
+  max_omega_drive: 0.17      # rad/s while driving = max_steer_cmd 0.10 x 2 x 1.31 / 1.55 (motor block)
+  k_heading: 2.0             # omega = k_heading * heading error (1/s)
+  k_crosstrack: 4.0          # desired heading = row heading - atan(k_crosstrack * cross-track)
+  align_tol_deg: 6.0         # turn in place before driving if the heading error is larger
+  realign_deg: 25.0          # stop and turn in place if the heading error grows beyond this
+  max_align_tries: 4
+  spin_rate_deg_s: 100.0     # in-place turn rate used to time a turn (HW3 field: ~100 deg/s)
+  min_turn_deg: 3.0          # smaller corrections are not commanded (static friction)
+  settle_s: 0.4              # wait after a turn before trusting images
+  observe_s: 1.0             # then wait up to this long for a fresh tag frame (latency median 0.27 s)
+  stamp_margin_s: 0.3        # ignore images captured < this long after a turn ended
+  reloc_pos_std_m: 0.05      # Relocalize when the position 1-sigma exceeds this ...
+  reloc_yaw_std_deg: 8.0     # ... or the heading 1-sigma exceeds this (a turn adds ~6 deg) ...
+  reloc_reject_streak: 15    # ... or this many detections in a row were gated out
+  reloc_step_deg: 45.0       # search turn between two looks
+  reloc_max_steps: 16        # two full turns, then give up (Stop)
+  boundary_tol_m: 0.05       # Boundary fires when the estimate leaves the virtual region by more
+  max_run_s: 900.0
+
+# Simulator truth model (simulator.py), from HW3 field data (homework3/output/q_analysis.md).
+simulation:
+  speed_scale: 0.953         # rover drives 4.7 % shorter than the speed model
+  speed_scale_std: 0.01      # per-run variation
+  drift_deg_per_m: 0.5       # heading drift while driving, sign random per run
+  heading_noise_deg_per_sqrt_m: 0.9
+  lateral_noise_m_per_sqrt_m: 0.011
+  steer_gain: 1.0            # actual / commanded omega while driving
+  steer_gain_std: 0.15
+  ccw_turn_extra_deg: 2.55   # short CCW spins: extra rotation (mean, std)
+  ccw_turn_extra_std_deg: 2.26
+  cw_turn_extra_deg: -4.95   # short CW spins turn less (mean, std)
+  cw_turn_extra_std_deg: 1.60
+  turn_scale_std: 0.03       # proportional turn error per turn
+  turn_pos_std_m: 0.014      # pivot shift per turn
+  frame_rate_hz: 10.4        # HW3 apriltag rate
+  latency_median_s: 0.27     # HW3 image age: median 0.27 s, 95 % 0.51 s (lognormal)
+  latency_p95_s: 0.51
+  timestamp_noise_s: 0.03    # error of the image timestamp itself
+  range_std_base_m: 0.005    # HW3 sensor calibration
+  range_std_per_m: 0.0017
+  bearing_std_deg: 0.5
+  bearing_bias_deg: 0.3      # residual calibration bias
+  dropout: 0.05              # probability that a visible tag is missed in a frame
+
+# Wheel-command mapping on the rover (hw5_node.py). HW1 model from
+# homework1/config/ballroom.yaml, with the HW3 field overrides (square_final run).
+motor:
+  hw1_calibration: homework1/config/ballroom.yaml   # speed_per_cmd 1.31, wheel_base 0.526, spin_cmd 0.35, ...
+  trim: 0.04                 # HW3 field fit (HW1's 0.10 over-corrected)
+  drive_wheel_base_m: 1.55   # effective wheel base for steering while driving (HW3 field fit)
+  spin_offset_deg: 0.0       # CCW coast after a spin (HW3 field: none)
+  cw_offset_deg: 3.2         # CW coast after a spin (HW1 value, used in HW3)
+  max_steer_cmd: 0.10        # largest differential command while driving
+  min_pulse_s: 0.10          # shortest in-place spin
+  bearing_offset_deg: -1.0   # HW3 sensor calibration: bearing_corrected = measured - offset

@@ -1,0 +1,19 @@
+{
+  "run": "e2e_full",
+  "duration_s": 316.1,
+  "estimated_path_coverage": {
+    "guaranteed_rect_pct": 100.0,
+    "region_pct": 100.0,
+    "field_pct": 78.73
+  },
+  "true_path_coverage": {
+    "guaranteed_rect_pct": 100.0,
+    "region_pct": 100.0,
+    "field_pct": 78.91
+  },
+  "estimate_error_m": {
+    "mean": 0.0131,
+    "p95": 0.0282,
+    "max": 0.0574
+  }
+}
