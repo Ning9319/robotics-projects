@@ -185,52 +185,79 @@ class Relocalize(Behavior):
                 or loc.std[2] > factor * math.radians(self.c['reloc_yaw_std_deg'])
                 or loc.rejected_streak >= self.c['reloc_reject_streak'])
 
+    def start_look(self, t):
+        self.phase = 'look'
+        self.until = t + self.c['settle_s'] + 2 * self.c['observe_s']
+        self.ctl.mark_stopped(t)
+
+    def try_solve(self, t):
+        """Re-solve the pose from this stop's frames when the EKF is stuck; then
+        fuse all frames of the stop so the uncertainty shrinks right away."""
+        ctl = self.ctl
+        frame = ctl.best_still_frame()
+        if not (frame and len(frame) >= 2):
+            return False
+        if not (ctl.loc.rejected_streak >= self.c['reloc_reject_streak'] or self.lost()):
+            return False
+        sol = ctl.loc.solve_pose(frame)
+        side = ctl.side
+        if sol is not None and not (0 < sol[0][0] < side and 0 < sol[0][1] < side
+                                    and sol[2] < math.radians(3.0)):
+            ctl.log_event(t, 'relocalize', f'rejected solved pose {np.round(sol[0], 3).tolist()} '
+                                           f'(outside field or bearing rms {math.degrees(sol[2]):.1f} deg)')
+            return False
+        if sol is None:
+            return False
+        pose, cov, _ = sol
+        ctl.loc.reset(pose, cov + np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
+        for f in ctl.still_frames:                   # robot stood still: no motion between
+            ctl.loc.update_frame(f)
+        ctl.log_event(t, 'relocalize', f'solved pose {np.round(ctl.loc.x, 3).tolist()} from '
+                                       f'{len(frame)} tags, std {ctl.loc.std.round(3).tolist()}')
+        return True
+
     def step(self, t):
         ctl = self.ctl
+        thr = self.c['reloc_reject_streak']
         if self.phase is None:
             # Right after a turn the heading is uncertain by design; the
-            # post-turn look (settle + observe) gets the first chance to fix it.
-            if ctl.turning or t < ctl.look_until or not self.lost():
+            # post-turn look (settle + observe) gets the first chance to fix it,
+            # unless the gate is already rejecting what the camera sees.
+            if ctl.turning or not self.lost():
+                return None
+            if t < ctl.look_until and ctl.loc.rejected_streak < thr:
                 return None
             self.count += 1
             self.steps = 0
+            self.looks = 0
             ctl.log_event(t, 'relocalize', f'std {ctl.loc.std.round(3).tolist()}, '
                                            f'rejected {ctl.loc.rejected_streak}')
-            self.phase = 'look'
-            self.until = t + self.c['settle_s'] + 2 * self.c['observe_s']
-            ctl.mark_stopped(t)
+            self.start_look(t)
             return Command('stop', source=self.name)
         if ctl.turning:
             return Command('hold', source=self.name)
         if self.phase == 'turn':                     # a search turn just finished
-            self.phase = 'look'
-            self.until = t + self.c['settle_s'] + 2 * self.c['observe_s']
+            self.start_look(t)
         if t < self.until:
             return Command('stop', source=self.name)
-        # Looked long enough: re-solve from this stop's frames if the EKF is stuck.
-        frame = ctl.best_still_frame()
-        if frame and len(frame) >= 2 and (ctl.loc.rejected_streak >= self.c['reloc_reject_streak']
-                                          or self.lost()):
-            sol = ctl.loc.solve_pose(frame)
-            side = ctl.side
-            if sol is not None and not (0 < sol[0][0] < side and 0 < sol[0][1] < side
-                                        and sol[2] < math.radians(3.0)):
-                ctl.log_event(t, 'relocalize', f'rejected solved pose {np.round(sol[0], 3).tolist()} '
-                                               f'(outside field or bearing rms '
-                                               f'{math.degrees(sol[2]):.1f} deg)')
-                sol = None
-            if sol is not None:
-                pose, cov, _ = sol
-                ctl.loc.reset(pose, cov + np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
-                ctl.log_event(t, 'relocalize', f'solved pose {np.round(pose, 3).tolist()} '
-                                               f'from {len(frame)} tags')
-        if not self.lost(0.7):
+        saw_tags = bool(ctl.still_frames)
+        ctl.post_turn_check(t)
+        solved = self.try_solve(t)
+        if not self.lost(0.7) or (solved and not self.lost()):
             self.phase = None
+            return None
+        if saw_tags and self.looks < 2:              # tags in view: look again, do not turn
+            self.looks += 1
+            self.start_look(t)
+            return Command('stop', source=self.name)
+        if saw_tags and ctl.loc.rejected_streak == 0 and not self.lost():
+            self.phase = None                        # consistent, only a bit uncertain
             return None
         if self.steps >= self.c['reloc_max_steps']:
             ctl.fault = 'lost'
             return Command('stop', source=self.name)
         self.steps += 1
+        self.looks = 0
         self.phase = 'turn'
         return Command('turn', angle=math.radians(self.c['reloc_step_deg']), source=self.name)
 
@@ -279,6 +306,7 @@ class Coverage(Behavior):
         if self.phase == 'settle':
             if t < self.until or (t < self.until_max and ctl.frames_since_stop == 0):
                 return Command('stop', source=self.name)
+            ctl.post_turn_check(t)
             self.phase = 'align'
         if self.phase == 'align':
             tol = math.radians(self.c['align_tol_deg'])
@@ -329,6 +357,11 @@ class Controller:
         self.turn_end_t = None
         self.accept_after = -math.inf
         self.look_until = -math.inf
+        self.spin_gain = {True: self.c.get('initial_spin_gain_ccw', 1.0),
+                          False: self.c.get('initial_spin_gain_cw', 1.0)}
+        self.gain_alpha = self.c.get('spin_gain_alpha', 0.6)
+        self.turn_check = {}
+        self.turn_check_armed = False
         self.frames_since_stop = 0
         self.still_frames = []          # frames captured while standing still
         self.coverage_done = False
@@ -348,6 +381,40 @@ class Controller:
         self.frames_since_stop = 0
         self.still_frames = []
         self.accept_after = max(self.accept_after, t + self.c['stamp_margin_s'] * 0.5)
+
+    def post_turn_check(self, t):
+        """After a turn, once the robot stands still and sees >= 2 tags: solve the
+        pose from that frame alone. (a) Learn the spin gain actual/commanded per
+        direction. (b) If the EKF heading is far from the solved heading, reset
+        the EKF to the solution at once instead of waiting for the gate."""
+        if not self.turn_check_armed:
+            return
+        frame = self.best_still_frame()
+        if not frame or len(frame) < 2:
+            return
+        self.turn_check_armed = False
+        sol = self.loc.solve_pose(frame, guess=self.loc.x)
+        if sol is None or sol[2] > math.radians(3.0) or not (0 < sol[0][0] < self.side
+                                                            and 0 < sol[0][1] < self.side):
+            return
+        pose, cov, _ = sol
+        tc = self.turn_check
+        if tc['ok'] and abs(tc['cmd']) >= math.radians(15):
+            ratio = wrap_angle(pose[2] - tc['yaw0']) / tc['cmd']
+            if 0.4 < ratio < 2.5:
+                ccw = tc['cmd'] > 0
+                g = self.spin_gain[ccw]
+                self.spin_gain[ccw] = (1 - self.gain_alpha) * g + self.gain_alpha * ratio
+                self.log_event(t, 'spin_gain', f"{'CCW' if ccw else 'CW'} turn {math.degrees(tc['cmd']):+.1f} "
+                                               f"deg commanded -> {math.degrees(wrap_angle(pose[2] - tc['yaw0'])):+.1f} "
+                                               f"deg; gain {g:.2f} -> {self.spin_gain[ccw]:.2f}")
+        err = wrap_angle(pose[2] - self.loc.x[2])
+        if abs(err) > 3 * self.loc.std[2] + math.radians(2):
+            self.loc.reset(pose, cov + np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
+            for f in self.still_frames:
+                self.loc.update_frame(f)
+            self.log_event(t, 'post_turn_reset', f'heading off by {math.degrees(err):+.1f} deg; '
+                                                 f'pose {np.round(self.loc.x, 3).tolist()}')
 
     def best_still_frame(self):
         return max(self.still_frames, key=len) if self.still_frames else None
@@ -383,10 +450,13 @@ class Controller:
             self.still_frames.append(obs)
         return res
 
-    def on_turn_done(self, t, angle):
-        """The runner finished an in-place rotation that was commanded as `angle`."""
+    def on_turn_done(self, t, angle=None):
+        """The runner finished the in-place rotation of the last 'turn' command.
+        The EKF predicts the rotation that was WANTED (commanded x learned gain)."""
+        angle = self.pending_angle
         self.hist.add(self.turn_start_t, t, 0.0, angle / max(t - self.turn_start_t, 1e-3))
         self.loc.predict(0.0, angle)
+        self.turn_check_armed = True
         self.loc.end_turn()
         self.turning = False
         self.t_last = t
@@ -416,9 +486,17 @@ class Controller:
             if abs(cmd.angle) < 1e-6:
                 cmd = Command('stop', source=cmd.source)
             else:
+                # cmd.angle is the rotation we WANT; the rover is told angle / gain,
+                # where gain = (actual / commanded) learned from earlier turns.
+                desired = cmd.angle
+                gain = self.spin_gain[desired > 0]
+                cmd.angle = desired / gain
                 self.turning = True
                 self.turn_start_t = t
-                self.pending_angle = cmd.angle
+                self.pending_angle = desired          # what the EKF predicts
+                self.turn_check = {'yaw0': float(self.loc.x[2]), 'cmd': cmd.angle,
+                                   'ok': self.loc.std[2] < math.radians(4)
+                                   and self.loc.rejected_streak == 0}
         if cmd.kind != 'hold':
             self.last_cmd = cmd
         return cmd

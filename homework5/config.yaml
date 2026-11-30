@@ -100,13 +100,19 @@ control:
   max_omega_drive: 0.17      # rad/s while driving = max_steer_cmd 0.10 x 2 x 1.31 / 1.55 (motor block)
   k_heading: 2.0             # omega = k_heading * heading error (1/s)
   k_crosstrack: 4.0          # desired heading = row heading - atan(k_crosstrack * cross-track)
-  align_tol_deg: 6.0         # turn in place before driving if the heading error is larger
+  align_tol_deg: 10.0        # turn in place before driving if the heading error is larger
+                             # (a 0.1 s minimum spin pulse turns ~15 deg on the field)
   realign_deg: 25.0          # stop and turn in place if the heading error grows beyond this
   max_align_tries: 8          # a 90 deg turn takes 3 steps + a correction
   max_turn_step_deg: 35.0    # longest single in-place turn. Field test 2026-11-30: a
                              # 90 deg spin turned ~150 deg (long spins speed up and
                              # coast); HW3 showed spins <= 35 deg follow the model
   spin_rate_deg_s: 100.0     # in-place turn rate used to time a turn (HW3 field: ~100 deg/s)
+  # Self-calibrating turns: after each turn, >= 2 tags give the actual rotation;
+  # gain = actual / commanded (per direction) scales the next commands.
+  initial_spin_gain_ccw: 1.55 # field tests 2026-11-30: 35 deg CCW -> ~55 deg, 90 -> ~150
+  initial_spin_gain_cw: 1.15  # field test 2026-11-30: -59.6 deg CW -> ~-70 deg
+  spin_gain_alpha: 0.2       # weight of the newest measurement (sim sweep: 0.2 best)
   min_turn_deg: 3.0          # smaller corrections are not commanded (static friction)
   settle_s: 0.4              # wait after a turn before trusting images
   observe_s: 1.0             # then wait up to this long for a fresh tag frame (latency median 0.27 s)
@@ -137,6 +143,8 @@ simulation:
   turn_pos_std_m: 0.014      # pivot shift per turn
   # Long spins speed up and coast: field test 2026-11-30, a 0.9 s (90 deg) CCW
   # spin turned ~150 deg. Extra rotation = rate x (duration - onset), same sign.
+  spin_gain_ccw: 1.0          # true / modelled spin rate (1.6 reproduces the uncalibrated
+  spin_gain_cw: 1.0           # rover of 2026-11-30: 35 deg commanded -> ~55 deg)
   long_spin_onset_s: 0.35
   long_spin_extra_deg_s: 110.0
   frame_rate_hz: 10.4        # HW3 apriltag rate
@@ -160,3 +168,7 @@ motor:
   max_steer_cmd: 0.10        # largest differential command while driving
   min_pulse_s: 0.10          # shortest in-place spin
   bearing_offset_deg: -1.0   # HW3 sensor calibration: bearing_corrected = measured - offset
+  # In-place spin rates measured on the HW5 field with calibrate_spin.py (null = HW1
+  # model: CCW 100, CW 132 deg/s). 2026-11-30 tests: a 35 deg CCW command turned ~55 deg.
+  ccw_spin_rate_deg_s: null
+  cw_spin_rate_deg_s: null

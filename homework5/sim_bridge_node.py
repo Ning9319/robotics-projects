@@ -56,6 +56,8 @@ class SimBridge(Node):
     def __init__(self, args):
         super().__init__('hw5_sim_bridge')
         cfg = load_config(args.config)
+        if args.spin_gain:
+            cfg['simulation']['spin_gain_ccw'], cfg['simulation']['spin_gain_cw'] = args.spin_gain
         self.cfg = cfg
         self.rng = np.random.default_rng(args.seed)
         start = Controller(cfg).loc.pose          # planned start pose
@@ -92,7 +94,8 @@ class SimBridge(Node):
         r = self.rover
         if kind[0] == 'spin':
             if self.spinning is None:              # a new spin: draw its scale error
-                self.spinning = (np.sign(kind[1]), 1 + self.rng.normal(0, self.s['turn_scale_std']))
+                gain = self.s.get('spin_gain_ccw', 1.0) if kind[1] > 0 else self.s.get('spin_gain_cw', 1.0)
+                self.spinning = (np.sign(kind[1]), gain * (1 + self.rng.normal(0, self.s['turn_scale_std'])))
             r.x[2] = math.atan2(math.sin(r.x[2] + kind[1] * self.spinning[1] * dt),
                                 math.cos(r.x[2] + kind[1] * self.spinning[1] * dt))
         else:
@@ -140,6 +143,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--config', default=str(HERE / 'config.yaml'))
     p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--spin-gain', type=float, nargs=2, metavar=('CCW', 'CW'), default=None,
+                   help='true / modelled spin rate of the fake rover (e.g. 1.6 1.17)')
     args = p.parse_args()
     rclpy.init()
     node = SimBridge(args)

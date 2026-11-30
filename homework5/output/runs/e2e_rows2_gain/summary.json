@@ -1,0 +1,34 @@
+{
+  "finished": "done",
+  "time_s": 24.96376395225525,
+  "legs_done": 3,
+  "legs_total": 3,
+  "relocalize_events": 0,
+  "boundary_events": 0,
+  "ekf_updates": 306,
+  "ekf_rejected": 0,
+  "frames": 230,
+  "frames_used": 184,
+  "events": [
+    [
+      9.601,
+      "spin_gain",
+      "CCW turn +22.6 deg commanded -> +36.9 deg; gain 1.55 -> 1.57"
+    ],
+    [
+      12.149,
+      "spin_gain",
+      "CCW turn +22.3 deg commanded -> +35.5 deg; gain 1.57 -> 1.57"
+    ],
+    [
+      13.05,
+      "spin_gain",
+      "CCW turn +22.3 deg commanded -> +40.9 deg; gain 1.57 -> 1.62"
+    ],
+    [
+      21.749,
+      "coverage",
+      "all legs done"
+    ]
+  ]
+}

@@ -34,6 +34,9 @@ class MotorMap:
         self.w_drive = motor_cfg['drive_wheel_base_m']
         self.max_steer = motor_cfg['max_steer_cmd']
         self.min_pulse = motor_cfg['min_pulse_s']
+        # Measured in-place spin rates on the field (calibrate_spin.py); None = HW1 model.
+        self.rate_override = {True: motor_cfg.get('ccw_spin_rate_deg_s'),
+                              False: motor_cfg.get('cw_spin_rate_deg_s')}
 
     def drive(self, v, omega):
         """(v, omega) -> (left, right, omega actually commanded after the steer limit)."""
@@ -47,14 +50,15 @@ class MotorMap:
     def spin(self, angle):
         """In-place turn by `angle` (rad, CCW +) -> (left, right, duration_s)."""
         ccw = angle > 0
-        rate = self.model.spin_rate(clockwise=not ccw)
+        rate = self.spin_rate(ccw)
         coast = math.radians(self.model.spin_offset if ccw else self.model.cw_offset)
         duration = min(3.0, max(self.min_pulse, (abs(angle) - coast) / rate))
         c = self.model.spin_cmd
         return (-c, c, duration) if ccw else (c, -c, duration)
 
     def spin_rate(self, ccw):
-        return self.model.spin_rate(clockwise=not ccw)
+        r = self.rate_override[ccw]
+        return math.radians(r) if r else self.model.spin_rate(clockwise=not ccw)
 
     def inverse(self, left, right):
         """Wheel command -> ('spin', omega) or ('drive', v, omega); test bridge only."""

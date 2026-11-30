@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from controller import Command, Controller, MotionHistory
-from localizer import measurement_model
+from localizer import measurement_model, wrap_angle as wrap
 from simulator import simulate, summarize
 from visibility import load_config
 
@@ -45,7 +45,9 @@ def test_boundary_turns_back_when_estimate_leaves_region(cfg):
     cmd = ctl.tick(0.05)
     assert ctl.active == 'BOUNDARY' and cmd.kind == 'turn'
     # first step back toward the center, limited to the longest safe spin
-    assert abs(cmd.angle) == pytest.approx(math.radians(cfg['control']['max_turn_step_deg']))
+    assert abs(ctl.pending_angle) == pytest.approx(math.radians(cfg['control']['max_turn_step_deg']))
+    # the motor is told desired / learned spin gain
+    assert cmd.angle == pytest.approx(ctl.pending_angle / ctl.spin_gain[ctl.pending_angle > 0])
 
 
 def test_relocalize_solves_pose_from_two_tags(cfg):
@@ -71,3 +73,24 @@ def test_full_simulated_run(cfg):
     assert s['finished'] == 'done'
     assert s['coverage_guaranteed_rect_pct'] >= 99.9
     assert s['wall_contact_ticks'] == 0
+
+
+def test_spin_gain_learned_from_tags_after_turn(cfg):
+    cfg['control']['initial_spin_gain_ccw'] = 1.0
+    cfg['control']['spin_gain_alpha'] = 1.0
+    ctl = Controller(cfg)
+    true = np.array([1.2, 1.2, 0.0])
+    ctl.loc.reset(true, np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
+    ctl.coverage.legs[0].b[:] = [1.2, 2.0]           # make Coverage want a +90 deg turn
+    ctl.coverage.legs[0].a[:] = [1.2, 1.2]
+    cmd = ctl.tick(0.0)
+    assert cmd.kind == 'turn' and cmd.angle == pytest.approx(math.radians(35))
+    true[2] = math.radians(56)                       # the rover really turned 56 deg (gain 1.6)
+    ctl.on_turn_done(0.4)
+    t = 0.4
+    for _ in range(80):                               # stand still 4 s, frames arrive
+        t += 0.05
+        ctl.on_frame(t, t - 0.01, frame_from(ctl, true, [3, 6, 4, 5]))
+        ctl.tick(t)
+    assert ctl.spin_gain[True] == pytest.approx(1.6, abs=0.03)
+    assert abs(wrap(ctl.loc.x[2] - true[2])) < math.radians(1.5)

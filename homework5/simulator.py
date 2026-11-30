@@ -56,7 +56,8 @@ class TrueRover:
             extra = rng.normal(s['ccw_turn_extra_deg'], s['ccw_turn_extra_std_deg'])
         else:
             extra = rng.normal(s['cw_turn_extra_deg'], s['cw_turn_extra_std_deg'])
-        actual = angle * (1 + rng.normal(0, s['turn_scale_std'])) + math.radians(extra)
+        gain = s.get('spin_gain_ccw', 1.0) if angle > 0 else s.get('spin_gain_cw', 1.0)
+        actual = angle * gain * (1 + rng.normal(0, s['turn_scale_std'])) + math.radians(extra)
         over = s.get('long_spin_extra_deg_s', 0.0) * max(0.0, duration - s.get('long_spin_onset_s', 0.0))
         actual += math.copysign(math.radians(over), angle)
         self.turn = {'rate': actual / duration, 'left': duration, 'angle': angle}

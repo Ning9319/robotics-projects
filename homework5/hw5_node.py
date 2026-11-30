@@ -239,7 +239,9 @@ class HW5Node(Node):
                       f'planned start pose', flush=True)
                 if self.args.init_from_tags:
                     loc.reset(sol[0], sol[1] + np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
-                    ok = True
+                    for f in self.init_frames:          # robot stood still: fuse them all
+                        loc.update_frame(f)
+                    ok = loc.position_std_max() < 0.03 and loc.std[2] < math.radians(3)
                 elif d > 0.10 or dyaw > 10:
                     print('WAITING: robot is not at the start pose (move it, or use '
                           '--init-from-tags)', flush=True)
@@ -271,8 +273,8 @@ class HW5Node(Node):
             # A one-shot timer ends the spin on time. Waiting for the next tick
             # would add 0-50 ms of spinning, i.e. up to 6.6 deg at 132 deg/s (CW).
             self.turn_timer = self.create_timer(dur, self.end_turn)
-            print(f'[{now - self.run_started:6.1f}s] {cmd.source}: turn {math.degrees(cmd.angle):+.1f} '
-                  f'deg ({dur:.2f} s)', flush=True)
+            print(f'[{now - self.run_started:6.1f}s] {cmd.source}: turn {math.degrees(self.ctl.pending_angle):+.1f} '
+                  f'deg (commanded {math.degrees(cmd.angle):+.1f} deg, {dur:.2f} s)', flush=True)
         elif cmd.kind == 'hold':
             if self.turn_end is None:
                 self.wheels = (0.0, 0.0)
