@@ -255,7 +255,7 @@ class HW5Node(Node):
             self.init_frames = []
             return
         self.print_pose('START')
-        self.ctl.t0 = self.ctl.t_last = now
+        self.ctl.t0 = self.ctl.t_last = self.ctl.last_progress_t = now
         self.phase = 'RUN'
         self.run_started = now
 
@@ -336,8 +336,21 @@ class HW5Node(Node):
         self.finish_reason = reason
         self.send(0, 0)
         self.done = True
-        print(f'FINISHED: {reason} after {self.elapsed():.1f} s, {self.ctl.coverage.i}/'
-              f'{len(self.ctl.legs)} legs', flush=True)
+        b = self.ctl.behaviors
+        skipped = sum(1 for e in self.ctl.events if e[1] == 'skip_leg')
+        run_s = time.time() - getattr(self, 'run_started', self.started)
+        bar = '=' * 64
+        msg = {'done': 'RUN COMPLETE: every leg of the coverage plan was driven',
+               'stuck': 'STOPPED: no progress (stuck) -- see the events above',
+               'lost': 'STOPPED: localization lost (no tags found while searching)',
+               'timeout': 'STOPPED: max run time reached',
+               'outside_field': 'STOPPED: estimate left the field'}.get(reason, f'STOPPED: {reason}')
+        print(f'\n{bar}\n{msg}\n  result: {reason}   run time {run_s:.1f} s   legs '
+              f'{self.ctl.coverage.i}/{len(self.ctl.legs)} ({skipped} skipped)\n'
+              f'  relocalizations {b[2].count}, boundary events {b[1].count}, EKF updates '
+              f'{self.ctl.loc.n_updates} / rejected {self.ctl.loc.n_rejected}\n'
+              f'  spin gain learned: CCW {self.ctl.spin_gain[True]:.2f}, CW {self.ctl.spin_gain[False]:.2f}\n'
+              f'{bar}', flush=True)
 
     def close(self):
         try:
@@ -349,6 +362,7 @@ class HW5Node(Node):
             pass
         b = self.ctl.behaviors
         summary = {'finished': self.finish_reason or 'interrupted', 'time_s': self.elapsed(),
+                   'spin_gain': {'ccw': self.ctl.spin_gain[True], 'cw': self.ctl.spin_gain[False]},
                    'legs_done': self.ctl.coverage.i, 'legs_total': len(self.ctl.legs),
                    'relocalize_events': b[2].count, 'boundary_events': b[1].count,
                    'ekf_updates': self.ctl.loc.n_updates, 'ekf_rejected': self.ctl.loc.n_rejected,

@@ -94,3 +94,26 @@ def test_spin_gain_learned_from_tags_after_turn(cfg):
         ctl.tick(t)
     assert ctl.spin_gain[True] == pytest.approx(1.6, abs=0.03)
     assert abs(wrap(ctl.loc.x[2] - true[2])) < math.radians(1.5)
+
+
+def test_stuck_timeout_stops_the_run(cfg):
+    ctl = Controller(cfg)
+    ctl.tick(0.0)
+    cmd = ctl.tick(cfg['control']['stuck_timeout_s'] + 1.0)
+    assert ctl.finished == 'stuck' and cmd.kind == 'stop'
+
+
+def test_repeated_relocalize_on_shift_leg_skips_it(cfg):
+    ctl = Controller(cfg)
+    cov = ctl.coverage
+    cov.i = 1                                       # leg 1 is the first shift leg
+    assert cov.leg.kind == 'shift'
+    cov.reloc_on_leg = cfg['control']['reloc_skip_shift_after'] - 1
+    ctl.loc.P[2, 2] = math.radians(30) ** 2         # heading lost -> Relocalize fires
+    ctl.loc.x[:2] = cov.leg.a
+    ctl.tick(0.0)
+    assert ctl.active == 'RELOCALIZE' and cov.skip_pending
+    ctl.behaviors[2].phase = None                   # relocalization finished
+    ctl.loc.P[2, 2] = math.radians(1) ** 2
+    ctl.tick(0.1)
+    assert cov.i == 2 and any(e[1] == 'skip_leg' for e in ctl.events)

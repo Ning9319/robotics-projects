@@ -81,7 +81,8 @@ localization:
   var_heading_per_rad: 0.0016 # proportional turn error ~3 % (HW3: 0.0473 came from short
                              # 11-29 deg spins, mostly their fixed bias; 0.0473 x 90 deg = 15.6 deg
                              # made the EKF lock onto wrong headings in simulation)
-  turn_heading_std_deg: 5.0  # extra heading std per in-place turn (HW3: CCW +2.6, CW -5.0 deg bias)
+  turn_heading_std_deg: 3.5  # extra heading std per in-place turn step. full_run1 (self-calibrated
+                             # gain): CCW 2.8, CW 3.8 deg std per step (was 5.0)
   turn_pos_std_m: 0.014      # extra position std per in-place turn (skid-steer pivot shift)
   iekf_iterations: 1         # 1 = plain EKF. 3 (iterated EKF) was much worse in a 12-seed sim A/B test
   range_std_base_m: 0.010
@@ -110,7 +111,7 @@ control:
   spin_rate_deg_s: 100.0     # in-place turn rate used to time a turn (HW3 field: ~100 deg/s)
   # Self-calibrating turns: after each turn, >= 2 tags give the actual rotation;
   # gain = actual / commanded (per direction) scales the next commands.
-  initial_spin_gain_ccw: 1.55 # field tests 2026-11-30: 35 deg CCW -> ~55 deg, 90 -> ~150
+  initial_spin_gain_ccw: 1.50 # field: learned 1.49-1.51 in test_rows2_v3 (2026-11-30)
   initial_spin_gain_cw: 1.15  # field test 2026-11-30: -59.6 deg CW -> ~-70 deg
   spin_gain_alpha: 0.2       # weight of the newest measurement (sim sweep: 0.2 best)
   min_turn_deg: 3.0          # smaller corrections are not commanded (static friction)
@@ -118,13 +119,17 @@ control:
   observe_s: 1.0             # then wait up to this long for a fresh tag frame (latency median 0.27 s)
   stamp_margin_s: 0.3        # ignore images captured < this long after a turn ended
   reloc_pos_std_m: 0.05      # Relocalize when the position 1-sigma exceeds this ...
-  reloc_yaw_std_deg: 8.0     # ... or the heading 1-sigma exceeds this (a turn adds ~6 deg) ...
+  reloc_yaw_std_deg: 12.0    # ... or the heading 1-sigma exceeds this. 8 looped forever in full_run1:
+                             # a corner shift faces the wall (no tags) and 3 blind turn steps exceeded it
   reloc_reject_streak: 6     # ... or this many detections in a row were gated out
                              # (15 let the rover drive into a wall on 2026-11-30)
   reloc_step_deg: 35.0       # search turn between two looks (<= max_turn_step_deg)
   reloc_max_steps: 16        # two full turns, then give up (Stop)
   boundary_tol_m: 0.05       # Boundary fires when the estimate leaves the virtual region by more
   max_run_s: 900.0
+  stuck_timeout_s: 60.0      # Stop ('stuck') if no leg is finished for this long
+  reloc_skip_shift_after: 2  # skip a short shift leg after this many relocalizations on it
+  reloc_skip_leg_after: 3    # any other leg
 
 # Simulator truth model (simulator.py), from HW3 field data (homework3/output/q_analysis.md).
 simulation:

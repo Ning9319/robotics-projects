@@ -123,6 +123,9 @@ class Stop(Behavior):
                 ctl.finished = 'timeout'
             elif ctl.fault:
                 ctl.finished = ctl.fault
+            elif t - ctl.last_progress_t > self.c.get('stuck_timeout_s', 1e9):
+                ctl.finished = 'stuck'
+                ctl.log_event(t, 'stop', f'no leg finished for {t - ctl.last_progress_t:.0f} s')
             elif not (r <= x <= side - r and r <= y <= side - r):
                 ctl.finished = 'outside_field'
         return Command('stop', source=self.name) if ctl.finished else None
@@ -230,6 +233,12 @@ class Relocalize(Behavior):
             self.count += 1
             self.steps = 0
             self.looks = 0
+            cov = ctl.coverage
+            cov.reloc_on_leg += 1
+            limit = (self.c.get('reloc_skip_shift_after', 99) if cov.i < len(cov.legs)
+                     and cov.leg.kind == 'shift' else self.c.get('reloc_skip_leg_after', 99))
+            if cov.reloc_on_leg >= limit:
+                cov.skip_pending = True
             ctl.log_event(t, 'relocalize', f'std {ctl.loc.std.round(3).tolist()}, '
                                            f'rejected {ctl.loc.rejected_streak}')
             self.start_look(t)
@@ -271,6 +280,8 @@ class Coverage(Behavior):
         self.i = 0
         self.phase = 'align'
         self.tries = 0
+        self.reloc_on_leg = 0
+        self.skip_pending = False
 
     @property
     def leg(self):
@@ -289,6 +300,9 @@ class Coverage(Behavior):
     def next_leg(self, t):
         self.i += 1
         self.phase, self.tries = 'align', 0
+        self.reloc_on_leg = 0
+        self.skip_pending = False
+        self.ctl.last_progress_t = t
         if self.i >= len(self.legs):
             self.ctl.coverage_done = True
             self.ctl.log_event(t, 'coverage', 'all legs done')
@@ -299,6 +313,15 @@ class Coverage(Behavior):
             return None
         if ctl.turning:
             return Command('hold', source=self.name)
+        if self.skip_pending:
+            # Relocalize keeps firing on this leg (e.g. a short shift that faces a
+            # wall with no tag in view): give it up; the next row's cross-track
+            # feedback brings the robot onto the row line.
+            ctl.log_event(t, 'skip_leg', f'leg {self.i} ({self.leg.kind}) skipped after '
+                                         f'{self.reloc_on_leg} relocalizations')
+            self.next_leg(t)
+            if ctl.coverage_done:
+                return None
         s, e_ct, th_des, eh = self.errors()
         if s >= self.leg.length - 0.005:
             self.next_leg(t)
@@ -357,6 +380,7 @@ class Controller:
         self.turn_end_t = None
         self.accept_after = -math.inf
         self.look_until = -math.inf
+        self.last_progress_t = t0
         self.spin_gain = {True: self.c.get('initial_spin_gain_ccw', 1.0),
                           False: self.c.get('initial_spin_gain_cw', 1.0)}
         self.gain_alpha = self.c.get('spin_gain_alpha', 0.6)
