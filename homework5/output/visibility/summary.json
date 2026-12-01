@@ -20,7 +20,6 @@
         "center_region_m2": 0.85,
         "center_region_pct_of_field": 14.3
       },
-      "max_blind_row_end_at_physical_limit_m": 0.4,
       "row_end_tradeoff": [
         {
           "inset_row_ends_m": 0.143,
@@ -161,7 +160,6 @@
         "center_region_m2": 0.85,
         "center_region_pct_of_field": 14.3
       },
-      "max_blind_row_end_at_physical_limit_m": 0.4,
       "row_end_tradeoff": [
         {
           "inset_row_ends_m": 0.143,

@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
-"""HW5 step 2: which AprilTags can the camera see from each robot pose?
+"""Which tags can the camera see from each pose, and where must the robot stay?
 
-The robot cannot sense walls, so the virtual boundary of the coverage region
-must keep it where localization works. This script models the camera, maps how
-many tags are visible over the field for every heading, and derives the
-largest boundary rectangle in which a lawnmower path always sees enough tags.
+Camera model: pinhole with the HW2 calibration. A tag is usable when its four
+corners are inside the image, it faces the camera, and it is within the range
+and viewing-angle limits (checked against HW3 and HW5 detections). From the
+visibility maps this script derives the virtual boundary for the lawnmower rows.
 
-Camera model (parameters in config.yaml, validated against HW3 logs):
-  * pinhole camera with the HW2 intrinsics and extrinsics, no pitch;
-  * a tag counts as detected when all 4 corners project inside the image
-    (with a small pixel margin), the tag faces the camera, the range is within
-    the calibrated range, and the viewing angle is within max_view_deg.
-  In 21,238 HW3 detections the largest tag-center bearing was ~43 deg (camera
-  frame) at 1-2 m and less at short range, which is what this model predicts.
-
-Runs without ROS:
-  python3 homework5/visibility.py                 # maps + boundary summary
-  python3 homework5/visibility.py --pose 0.5 1.2 0  # list tags visible from one pose
+    python3 homework5/visibility.py                    # maps + boundary summary
+    python3 homework5/visibility.py --pose 0.5 1.2 0   # tags visible from one pose
 """
 import argparse
 import json
@@ -144,8 +135,7 @@ def blind_tail(counts_toward_wall, xs, x_end, toward_plus):
 
 
 def row_end_tradeoff(counts, idx, name, xs, ys, side, phys, step):
-    """For each row-end inset: longest no-tag stretch a row ends with
-    (dead-reckoning distance), over all rows between the physical side limits."""
+    """For each row-end inset: the longest blind (dead-reckoning) stretch at a row end."""
     out = []
     for inset in np.round(np.arange(phys, 0.62, 0.02), 3):
         worst = 0.0
@@ -183,8 +173,7 @@ def analyze(cfg, step, out_dir):
 
     summary = {'grid_step_m': step, 'physical_inset_m': phys,
                'field_area_m2': side * side, 'rows': {}}
-    # Lawnmower rows along x use headings 0/180, rows along y use 90/270. Every
-    # point of the region is driven in BOTH directions (alternate rows).
+    # rows along x are driven at 0 and 180 deg, rows along y at 90 and 270 deg
     for name, (ha, hb) in {'x': (0, 180), 'y': (90, 270)}.items():
         both = np.minimum(counts[idx[ha]], counts[idx[hb]])
         entry = {}
@@ -194,27 +183,12 @@ def analyze(cfg, step, out_dir):
                 entry[f'k{k}'] = None
                 continue
             ix, iy = rect
-            # inset along the row direction / across rows
             along, across = (ix, iy) if name == 'x' else (iy, ix)
             area = (side - 2 * ix) * (side - 2 * iy)
             entry[f'k{k}'] = {'inset_x_m': ix, 'inset_y_m': iy,
                               'inset_row_ends_m': along, 'inset_sides_m': across,
                               'center_region_m2': round(area, 3),
                               'center_region_pct_of_field': round(100 * area / side**2, 1)}
-        # Blind distance at the row ends if rows are allowed to reach the
-        # physical limit: how far does the robot drive with no tag in view?
-        tails = []
-        for j, yv in enumerate(ys):
-            if not (phys <= yv <= side - phys):
-                continue
-            if name == 'x':
-                fwd, back = counts[idx[0]][j, :], counts[idx[180]][j, :]
-            else:
-                fwd, back = counts[idx[90]][:, j], counts[idx[270]][:, j]
-            t1 = blind_tail(fwd, xs, side - phys, True)
-            t2 = blind_tail(back, xs, phys, False)
-            tails.append(max(t1, t2) * step)
-        entry['max_blind_row_end_at_physical_limit_m'] = round(max(tails), 3)
         entry['row_end_tradeoff'] = row_end_tradeoff(counts, idx, name, xs, ys, side, phys, step)
         summary['rows'][name] = entry
 
@@ -275,19 +249,6 @@ def analyze(cfg, step, out_dir):
     draw_field(axes[2], 'headings with NO visible tag (%)')
     fig.colorbar(im2, ax=axes[2], shrink=0.8, label='% of headings')
     fig.savefig(out_dir / 'boundary.png', dpi=130, bbox_inches='tight')
-    plt.close(fig)
-
-    fig, ax1 = plt.subplots(figsize=(6.5, 4))
-    tr = summary['rows']['x']['row_end_tradeoff']
-    ins = [r['inset_row_ends_m'] for r in tr]
-    ax1.plot(ins, [r['max_blind_m'] for r in tr], 'r-o', ms=3, label='max blind distance at row end')
-    ax1.set_xlabel('virtual boundary inset at the row ends (m, robot reference point)')
-    ax1.set_ylabel('dead-reckoning distance (m)', color='r')
-    ax2 = ax1.twinx()
-    ax2.plot(ins, [r['center_region_pct_of_field'] for r in tr], 'b-s', ms=3, label='robot-center region')
-    ax2.set_ylabel('robot-center region (% of field)', color='b')
-    ax1.set_title('Row-end trade-off (side inset fixed at the physical limit)', fontsize=10)
-    fig.savefig(out_dir / 'row_end_tradeoff.png', dpi=130, bbox_inches='tight')
     plt.close(fig)
     return summary
 

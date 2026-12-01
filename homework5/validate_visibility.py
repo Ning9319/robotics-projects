@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Check the HW5 camera visibility model against real HW3 detections.
+"""Check the visibility model against real HW3 detections: for each stationary
+HW3 frame, predict the visible tags from the logged pose and compare with what
+apriltag_ros detected.
 
-For every camera frame that HW3 logged while the rover stood still, the robot
-pose is taken from the HW3 EKF trajectory (SLAM frame -> world via the known
-start pose). The model then predicts which HW3 tags are visible, and this is
-compared with what apriltag_ros actually detected. Runs without ROS:
-
-  python3 homework5/validate_visibility.py
+    python3 homework5/validate_visibility.py
 """
 import copy
 import csv

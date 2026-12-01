@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
-"""HW5 step 3: boustrophedon (lawnmower) coverage plan and its guarantee.
+"""Boustrophedon (lawnmower) coverage plan and its coverage guarantee.
 
-Region: the robot reference point stays inside the virtual boundary from
-config.yaml (visibility.py analysis). Rows are parallel to `row_direction`,
-driven alternately in both directions, joined at the row ends by
-turn 90 deg -> drive one row spacing -> turn 90 deg.
+Rows run along `row_direction` inside the virtual boundary, alternating in
+direction, joined by turn 90 deg -> shift one row spacing -> turn 90 deg.
 
-Coverage guarantee (deterministic, under bounded tracking error):
-  Let w = swath (cleaned width), L = robot length, e = max lateral deviation of
-  the robot from a planned row, e_end = max along-row error at a row end.
-  Row k sweeps the band [v_k - w/2, v_k + w/2] shifted by at most e, so it
-  surely cleans [v_k - (w/2 - e), v_k + (w/2 - e)]. Neighbouring rows leave no
-  gap iff  d <= w - 2e.  Then the rectangle
-      u in [u0 - L/2 + e_end, u1 + L/2 - e_end]
-      v in [v0 - w/2 + e,     v1 + w/2 - e]
-  is cleaned completely, in a bounded time (path length / speed + turns).
-  The check below sweeps the worst-case shifted rows over a grid to confirm it.
+Guarantee: with swath w, robot length L, lateral error <= e and row-end error
+<= e_end, row k surely cleans [v_k - (w/2 - e), v_k + (w/2 - e)], so rows
+spaced d <= w - 2e leave no gap and the rectangle
+    u in [u0 - L/2 + e_end, u1 + L/2 - e_end],  v in [v0 - w/2 + e, v1 + w/2 - e]
+is covered completely. verify_guarantee() checks this on a grid.
 
-Runs without ROS:  python3 homework5/coverage_planner.py
+    python3 homework5/coverage_planner.py
 """
 import argparse
 import json
@@ -88,7 +81,7 @@ def plan_coverage(cfg):
     n_rows = int(math.ceil(width / d_max - 1e-9)) + 1
     d = width / (n_rows - 1)
 
-    lo_u, lo_v = (s == 'low' for s in c.get('start_corner', ['low', 'low']))
+    lo_u, lo_v = (s == 'low' for s in c['start_corner'])
     us = (u0, u1) if lo_u else (u1, u0)
     vs = [v0 + k * d for k in range(n_rows)]
     if not lo_v:
@@ -121,9 +114,8 @@ def plan_coverage(cfg):
 
 
 def plan_poses(plan, lateral_offsets=None, end_shrink=0.0):
-    """Pose sequence (x, y, yaw) that follows the plan, including the in-place
-    turns. Optional per-row lateral offsets and row-end shortening model the
-    tracking errors used in the guarantee."""
+    """Poses (x, y, yaw) along the plan, including in-place turns. Per-row lateral
+    offsets and row-end shortening model the errors of the guarantee."""
     fr = Frame(plan.row_direction)
     poses = []
     rows = [plan.waypoints[i:i + 2] for i in range(0, len(plan.waypoints), 2)]
@@ -149,14 +141,11 @@ def plan_poses(plan, lateral_offsets=None, end_shrink=0.0):
 
 
 def verify_guarantee(cfg, plan, res=0.01):
-    """Sweep worst-case shifted rows; the guaranteed rectangle must be covered.
+    """Sweep the worst-case shifted rows and return the smallest covered
+    fraction of the guaranteed rectangle.
 
-    Worst case for the strip between rows s and s+1: every row up to s is
-    shifted by e away from it (toward lower v) and every later row by e the
-    other way, so no other row can fill the gap either. s = -1 / n-1 (all rows
-    shifted inward) test the two outer edges. Rows are also shortened by
-    e_end at both ends. Returns the smallest covered fraction of the
-    guaranteed rectangle over all patterns and the pattern that gave it."""
+    Worst case for the gap after row s: rows up to s shifted by -e, later rows
+    by +e (s = -1 and n-1 test the outer edges); rows also shortened by e_end."""
     c, side = cfg['coverage'], cfg['field']['side_m']
     w, e, L = c['swath_m'], c['lateral_error_m'], cfg['robot']['length_m']
     fr = Frame(plan.row_direction)

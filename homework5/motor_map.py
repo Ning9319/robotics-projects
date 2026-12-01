@@ -1,12 +1,7 @@
-"""Controller commands -> rover wheel commands (and back, for the test bridge).
+"""Controller commands <-> wheel commands, with the HW1 differential-drive model.
 
-Uses the HW1 differential-drive model (robot_control/waypoint_controller.Model)
-with the HW1 calibration file and the HW3 field overrides in config.yaml
-`motor`:
-  driving:  v = k (L + R) / 2,   omega = k (R - L) / W_drive,  plus a trim that
-            only cancels the rover's own drift (not part of the predicted motion)
-  spinning: L = -R = -/+ spin_cmd for a duration from the HW1 spin rate, minus
-            the coast after the wheels stop (CCW and CW calibrated separately)
+driving:  v = k (L + R) / 2, omega = k (R - L) / W_drive (+ trim against drift)
+spinning: L = -R = -/+ spin_cmd for (angle - coast) / spin rate
 """
 import math
 import sys
@@ -34,12 +29,9 @@ class MotorMap:
         self.w_drive = motor_cfg['drive_wheel_base_m']
         self.max_steer = motor_cfg['max_steer_cmd']
         self.min_pulse = motor_cfg['min_pulse_s']
-        # Measured in-place spin rates on the field (calibrate_spin.py); None = HW1 model.
-        self.rate_override = {True: motor_cfg.get('ccw_spin_rate_deg_s'),
-                              False: motor_cfg.get('cw_spin_rate_deg_s')}
 
     def drive(self, v, omega):
-        """(v, omega) -> (left, right, omega actually commanded after the steer limit)."""
+        """(v, omega) -> (left, right, omega after the steering limit)."""
         base = v / self.k
         steer = omega * self.w_drive / (2 * self.k)
         steer = max(-self.max_steer, min(self.max_steer, steer))
@@ -57,11 +49,10 @@ class MotorMap:
         return (-c, c, duration) if ccw else (c, -c, duration)
 
     def spin_rate(self, ccw):
-        r = self.rate_override[ccw]
-        return math.radians(r) if r else self.model.spin_rate(clockwise=not ccw)
+        return self.model.spin_rate(clockwise=not ccw)
 
     def inverse(self, left, right):
-        """Wheel command -> ('spin', omega) or ('drive', v, omega); test bridge only."""
+        """Wheel command -> ('spin', omega) or ('drive', v, omega); for the test bridge."""
         if abs(left + right) < 1e-6 and abs(left) > 1e-6:
             ccw = right > left
             return ('spin', (1 if ccw else -1) * self.spin_rate(ccw))

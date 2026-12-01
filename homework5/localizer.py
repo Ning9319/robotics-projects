@@ -1,22 +1,12 @@
-"""HW5 step 4: EKF localization against the known landmark map (pure numpy).
+"""EKF localization against the known tag map (pure numpy).
 
-State  s = [x, y, theta] of the robot reference point in the world frame.
-Input  u = (d, a): distance driven along the mid-turn heading and rotation,
-       from the commanded wheel speeds (HW1 model; the rover has no encoders).
-Meas.  z = [range, bearing] of ONE AprilTag with a known world position.
+State s = (x, y, theta) of the robot reference point. Prediction uses the
+commanded motion (no encoders); each update uses the range/bearing of one tag.
+Motion and measurement models are reused from the HW3 EKF-SLAM.
 
-Compared with the HW3 EKF-SLAM (homework3/ekf_slam.py, whose motion and
-measurement models are reused) the landmarks are fixed map entries, so the
-state is only the robot pose. Two additions for continuous driving:
-
-* Camera latency. HW3 images arrived 0.27 s (median) after capture, 7 cm at
-  0.25 m/s. A detection is therefore evaluated at the pose where the image
-  was TAKEN: the caller passes the motion (d, a) since the capture time, the
-  filter steps back along it, and the Jacobian is chained through that step.
-  The uncertainty of the timestamp is added to R by the caller (extra_R).
-* Global re-localization. With unique tag IDs, >= 2 tags in one frame fix the
-  pose by Gauss-Newton on their range/bearing (solve_pose), used to start
-  the filter or to recover after the gate rejected everything for a while.
+Camera latency: a detection is evaluated at the pose where the image was
+taken. The caller passes the motion `back` = (d, a) since the capture time;
+the filter steps back along it and chains the Jacobian through that step.
 """
 import math
 import sys
@@ -26,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'homework3'))
-from ekf_slam import measurement_model, motion_model, wrap_angle  # noqa: E402  (HW3, reused)
+from ekf_slam import measurement_model, motion_model, wrap_angle  # noqa: E402  (HW3)
 
 
 class Localizer:
@@ -37,20 +27,18 @@ class Localizer:
         self.q = (c['var_forward_per_m'], c['var_lateral_per_m'],
                   c['var_heading_per_m'], c['var_heading_per_rad'])
         self.turn_pos_var = c['turn_pos_std_m'] ** 2
-        self.turn_yaw_var = math.radians(c.get('turn_heading_std_deg', 0.0)) ** 2
-        self.iterations = int(c.get('iekf_iterations', 1))
+        self.turn_yaw_var = math.radians(c['turn_heading_std_deg']) ** 2
         self.r_base, self.r_per_m = c['range_std_base_m'], c['range_std_per_m']
         self.bearing_std = math.radians(c['bearing_std_deg'])
         self.gate = c['gate_chi2']
         self.reset(pose, cov)
 
-    # ---------------------------------------------------------------- state
     def reset(self, pose, cov=None):
         self.x = np.array(pose, dtype=float)
         self.x[2] = wrap_angle(self.x[2])
-        self.P = np.diag([0.02 ** 2, 0.02 ** 2, math.radians(3) ** 2]) if cov is None \
-            else np.array(cov, dtype=float)
-        self.rejected_streak = 0     # consecutive rejected detections (any tag)
+        self.P = (np.diag([0.02 ** 2, 0.02 ** 2, math.radians(3) ** 2]) if cov is None
+                  else np.array(cov, dtype=float))
+        self.rejected_streak = 0     # consecutive gated detections
         self.last_nis = float('nan')
         self.n_updates = 0
         self.n_rejected = 0
@@ -65,12 +53,12 @@ class Localizer:
         return np.sqrt(np.maximum(np.diag(self.P), 0.0))
 
     def position_std_max(self):
-        """Largest position std (m): semi-major axis of the 1-sigma ellipse."""
+        """Semi-major axis of the 1-sigma position ellipse (m)."""
         return float(math.sqrt(max(np.linalg.eigvalsh(self.P[:2, :2]).max(), 0.0)))
 
     # ------------------------------------------------------------- predict
     def predict(self, d, a):
-        """x = f(x, u),  P = F P F^T + Q(u); Q grows with the commanded motion."""
+        """Drive d metres and turn a radians; Q grows with the motion."""
         if d == 0.0 and a == 0.0:
             return
         self.x, F, _, V = motion_model(self.x, d, a)
@@ -79,29 +67,19 @@ class Localizer:
         self.P = F @ self.P @ F.T + V @ M @ V.T
         self.P = 0.5 * (self.P + self.P.T)
 
-    def predict_velocity(self, v, omega, dt):
-        self.predict(v * dt, omega * dt)
-
     def end_turn(self):
-        """Extra noise once per in-place turn: a skid-steer rover does not pivot
-        exactly about the reference point (HW3: ~1.4 cm per axis), and each spin
-        has a fixed over/under-rotation that does not scale with the angle."""
+        """Per-turn noise: pivot shift and a fixed over/under-rotation."""
         self.P[:2, :2] += np.eye(2) * self.turn_pos_var
         self.P[2, 2] += self.turn_yaw_var
-
-    def inflate(self, pos_std, yaw_std):
-        self.P += np.diag([pos_std ** 2, pos_std ** 2, yaw_std ** 2])
 
     # -------------------------------------------------------------- update
     def measurement_noise(self, rng):
         s = self.r_base + self.r_per_m * rng
         return np.diag([s ** 2, self.bearing_std ** 2])
 
-    def update(self, tag_id, rng, bearing, back=(0.0, 0.0), extra_R=None, gate=True):
-        """One detection. back = motion (d, a) between image capture and now.
-
-        Returns 'updated', 'rejected' (Mahalanobis gate), 'unknown' (tag not
-        in the map) or 'skipped' (invalid numbers)."""
+    def update(self, tag_id, rng, bearing, back=(0.0, 0.0), extra_R=None):
+        """One detection; back = motion (d, a) since the image was captured.
+        Returns 'updated', 'rejected' (gate), 'unknown' (not in map) or 'skipped'."""
         tag_id = int(tag_id)
         if tag_id not in self.landmarks:
             return 'unknown'
@@ -110,67 +88,47 @@ class Localizer:
         R = self.measurement_noise(rng)
         if extra_R is not None:
             R = R + np.asarray(extra_R, float)
-        z = np.array([rng, bearing])
-
-        def linearize(x):
-            # Pose at capture time: undo the motion since then. Undoing the
-            # motion-model step (d, a) is the same model with negated inputs.
-            xc, Fb, _, _ = motion_model(x, -back[0], -back[1])
-            z_hat, H_r, _ = measurement_model(xc, self.landmarks[tag_id])
-            return z_hat, H_r @ Fb                    # chain rule: d h / d x_now
-
-        x0, P = self.x.copy(), self.P
-        z_hat, H = linearize(x0)
-        y = z - z_hat
+        # Pose at capture time = motion model with negated inputs.
+        xc, Fb, _, _ = motion_model(self.x, -back[0], -back[1])
+        z_hat, H_r, _ = measurement_model(xc, self.landmarks[tag_id])
+        H = H_r @ Fb
+        y = np.array([rng, bearing]) - z_hat
         y[1] = wrap_angle(y[1])
-        S = H @ P @ H.T + R
+        S = H @ self.P @ H.T + R
         self.last_nis = float(y @ np.linalg.solve(S, y))
-        if gate and self.last_nis > self.gate:
+        if self.last_nis > self.gate:
             self.rejected_streak += 1
             self.n_rejected += 1
             return 'rejected'
-        # Iterated EKF (Gauss-Newton on the MAP cost): re-linearize h at the
-        # current iterate. One iteration is the ordinary EKF update.
-        xi = x0
-        for _ in range(max(1, self.iterations)):
-            z_hat, H = linearize(xi)
-            r = z - z_hat - H @ (x0 - xi)
-            r[1] = wrap_angle(r[1])
-            S = H @ P @ H.T + R
-            K = np.linalg.solve(S, H @ P).T
-            x_new = x0 + K @ r
-            x_new[2] = wrap_angle(x_new[2])
-            done = np.linalg.norm(x_new - xi) < 1e-6
-            xi = x_new
-            if done:
-                break
-        self.x = xi
+        K = np.linalg.solve(S, H @ self.P).T
+        self.x = self.x + K @ y
+        self.x[2] = wrap_angle(self.x[2])
         I_KH = np.eye(3) - K @ H
-        self.P = I_KH @ P @ I_KH.T + K @ R @ K.T      # Joseph form
+        self.P = I_KH @ self.P @ I_KH.T + K @ R @ K.T      # Joseph form
         self.P = 0.5 * (self.P + self.P.T)
         self.rejected_streak = 0
         self.n_updates += 1
         return 'updated'
 
     def update_frame(self, observations, back=(0.0, 0.0), extra_R=None):
-        """observations: iterable of (tag_id, range, bearing) from ONE image."""
+        """observations: (tag_id, range, bearing) tuples from ONE image."""
         return {tid: self.update(tid, r, b, back, extra_R) for tid, r, b in observations}
 
     # ------------------------------------------------------ re-localization
     def solve_pose(self, observations, guess=None, iters=20):
-        """Pose from >= 2 known tags seen in ONE frame (Gauss-Newton).
+        """Pose from >= 2 known tags in one frame (Gauss-Newton).
 
-        Returns (pose, cov, rms_bearing_rad) or None. Several starting headings
-        are tried when no guess is given, so it also works when the robot is
-        lost. cov = (J^T R^-1 J)^-1 at the solution."""
+        Without a guess, several starting headings are tried, so this also
+        works when the robot is lost. Returns (pose, cov, rms_bearing) or None."""
         obs = [(int(t), r, b) for t, r, b in observations if int(t) in self.landmarks]
         if len(obs) < 2:
             return None
-        starts = [np.asarray(guess, float)] if guess is not None else []
-        if not starts:
+        if guess is not None:
+            starts = [np.asarray(guess, float)]
+        else:
             t0, r0, b0 = obs[0]
+            starts = []
             for th in np.radians(np.arange(0, 360, 30)):
-                # place the robot so that the first tag is at its measured range/bearing
                 p = self.landmarks[t0] - r0 * np.array([math.cos(th + b0), math.sin(th + b0)])
                 starts.append(np.array([p[0], p[1], th]))
         best = None

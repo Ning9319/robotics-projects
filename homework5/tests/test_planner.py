@@ -4,7 +4,7 @@ import math
 import pytest
 
 from coverage import CoverageGrid
-from coverage_planner import plan_coverage, plan_poses, region_bounds, verify_guarantee
+from coverage_planner import plan_coverage, plan_poses, verify_guarantee
 from visibility import load_config
 
 

@@ -1,19 +1,13 @@
 #!/usr/bin/env python3
-"""TEST ONLY: stands in for the rover + camera + apriltag_ros, so hw5_node.py
-can be run end-to-end in the Docker ROS 2 environment without a robot.
+"""TEST ONLY: fake rover + camera + apriltag_ros for end-to-end tests in Docker.
 
-  subscribes /motor_commands  -> simulated true rover (simulator.TrueRover,
-                                 HW3 error model), via MotorMap.inverse
-  publishes  /tf              -> camera_frame -> tag_N transforms, like
-                                 apriltag_ros: tags visible from the TRUE pose,
-                                 HW3 noise, ~10 Hz, header.stamp = capture
-                                 time, published after the simulated latency
-
-    python3 homework5/sim_bridge_node.py            # terminal 1
-    python3 homework5/hw5_node.py --drive --rows 2  # terminal 2
-
-The true trajectory is written to homework5/output/sim_bridge/<time>/truth.csv.
+Subscribes /motor_commands (drives simulator.TrueRover) and publishes /tf like
+apriltag_ros: tags visible from the true pose, with noise, ~10 Hz and latency.
+The true path goes to output/sim_bridge/<time>/truth.csv.
 NEVER run this on the rover: it publishes fake tag detections.
+
+    python3 homework5/sim_bridge_node.py [--spin-gain 1.6 1.17]   # terminal 1
+    python3 homework5/hw5_node.py --drive --rows 2                 # terminal 2
 """
 import argparse
 import csv

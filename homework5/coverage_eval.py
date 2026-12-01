@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""HW5 step 7: coverage of a recorded run (hw5_node.py log folder).
+"""Coverage of a recorded run: sweep the robot footprint along the logged path and
+report the covered fraction of the guaranteed rectangle, the virtual region and
+the field (overlaps counted once), plus a figure.
 
-Sweeps the robot footprint (length x swath) along the logged trajectory and
-reports the covered fraction of the guaranteed rectangle, of the virtual
-region and of the whole field (overlaps counted once), plus a figure.
+The log holds the EKF estimate; --truth adds a true path (CSV t_unix, x_m,
+y_m, yaw_deg, e.g. from sim_bridge_node.py) and the estimate error.
 
-The rover log holds the EKF ESTIMATE. A ground-truth trajectory can be added
-with --truth: a CSV with columns t_unix, x_m, y_m, yaw_deg (written by
-sim_bridge_node.py; for the real rover it could come from tracking the
-overhead video). Then the true coverage and the estimate error are reported too.
-
-  python3 homework5/coverage_eval.py homework5/output/runs/<label>
-  python3 homework5/coverage_eval.py homework5/output/runs/<label> --truth .../truth.csv
+    python3 homework5/coverage_eval.py homework5/output/runs/<label> [--truth truth.csv]
 """
 import argparse
 import csv

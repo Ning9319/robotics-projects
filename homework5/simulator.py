@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
-"""HW5 step 6: closed-loop 2D simulation of the coverage robot.
+"""Closed-loop 2D simulation: the rover's Controller (behaviors + EKF) drives
+  * a true rover with the HW3/HW5 motion errors in config `simulation` (short
+    driving, drift, steering gain, turn over/under-rotation, pivot shift), and
+  * a camera that reports the tags visible from the TRUE pose, with noise,
+    dropouts, ~10 Hz and lognormal latency.
+Wall contact is checked on the true footprint.
 
-The SAME Controller (behaviors + EKF) that runs on the rover is driven by:
-  * a true rover whose motion errors come from HW3 field data (config
-    `simulation`): it drives short, drifts, steers with a gain error, and its
-    in-place turns over/under-rotate (differently CW and CCW) and shift the
-    pivot point;
-  * a camera that reports the tags the visibility model says are in view from
-    the TRUE pose, with HW3 noise, dropouts, ~10 Hz and lognormal latency.
-Wall contact is checked on the true footprint (the controller never sees it).
-
-  python3 homework5/simulator.py                 # one run, figures in output/sim/run_seed0
-  python3 homework5/simulator.py --runs 20       # Monte Carlo summary
+    python3 homework5/simulator.py              # one run -> output/sim/run_seed0
+    python3 homework5/simulator.py --runs 20    # Monte Carlo summary
 """
 import argparse
 import csv
@@ -145,7 +141,7 @@ def simulate(cfg, seed=0, plan=None, record=True):
             rover.drive(cmd.v, cmd.omega, dt)
         t += dt
         if turn_done:
-            ctl.on_turn_done(t, ctl.pending_angle)
+            ctl.on_turn_done(t)
         if any(not (0 <= px <= side and 0 <= py <= side) for px, py in rover.corners(L, W)):
             contacts += 1
         if record:
@@ -158,8 +154,8 @@ def simulate(cfg, seed=0, plan=None, record=True):
 
 
 def leg_errors(rows, ctl):
-    """Max |true cross-track| from the planned row while the robot is on row legs."""
-    worst, vals = 0.0, []
+    """(max, p99) of |true cross-track| from the planned row while on row legs."""
+    vals = []
     for r in rows:
         i = r[11]
         if i >= len(ctl.legs) or ctl.legs[i].kind != 'row' or r[10] != 'COVERAGE':

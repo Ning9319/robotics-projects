@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from controller import Command, Controller, MotionHistory
+from controller import Controller, MotionHistory
 from localizer import measurement_model, wrap_angle as wrap
 from simulator import simulate, summarize
 from visibility import load_config

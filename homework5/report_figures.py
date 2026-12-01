@@ -222,7 +222,7 @@ def fig_spin(ev1, ev2, numbers):
 
 
 def visibility_check(cfg, name, numbers):
-    """Tags predicted usable from the logged estimate vs tags actually used (stationary frames excluded? no: all)."""
+    """Tags predicted usable from the logged estimate vs tags detected, at stationary poses."""
     rows, rcfg, summ, obs = load_run(name)
     model = VisibilityModel(cfg)
     ids = list(model.ids)

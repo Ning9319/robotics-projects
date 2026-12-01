@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
-"""HW5 ROS 2 node: roomba-style coverage with AprilTag localization.
+"""HW5 ROS 2 node: a thin wrapper around controller.py (same code as the simulator).
 
-A thin ROS wrapper around the tested pure-Python modules:
-  /tf (apriltag_ros)  -> tag_measurement.measure -> Controller.on_frame (EKF)
-  timer (tick_hz)     -> Controller.tick -> Command -> MotorMap -> /motor_commands
-The controller (controller.py: Stop > Boundary > Relocalize > Coverage) is the
-same code that runs in simulator.py.
+  /tf (apriltag_ros) -> measure() -> Controller.on_frame (EKF)
+  timer -> Controller.tick -> Command -> MotorMap -> /motor_commands
 
-Needs on the rover: camera + image_proc rectify + apriltag_ros with
-homework5/config/tags_hw5.yaml, and (with --drive) robot_control motor_control.
+Needs camera + rectify + apriltag_ros (config/tags_hw5.yaml) and, with --drive,
+robot_control motor_control. Phases: INIT (localize standing still, check the
+start pose) -> RUN -> DONE. Ctrl+C stops the motors. Logs: output/runs/<label>/.
 
-    python3 homework5/hw5_node.py                       # preview: localize only, never moves
-    python3 homework5/hw5_node.py --drive --rows 2      # short test: first 2 rows only
-    python3 homework5/hw5_node.py --drive --label full_run1
-
-Phases: INIT (stand still, localize from tags; checks the start pose) ->
-RUN (controller) -> DONE. Ctrl+C stops the motors. Logs go to
-homework5/output/runs/<label>/ (console.log, trajectory.csv, observations.csv,
-summary.json), which coverage_eval.py reads.
+    python3 homework5/hw5_node.py                     # preview: never moves
+    python3 homework5/hw5_node.py --drive --rows 2    # short test
+    python3 homework5/hw5_node.py --drive --init-from-tags --label full_run2
 """
 import argparse
 import copy
@@ -45,7 +38,7 @@ sys.path.insert(0, str(ROOT / 'homework3'))
 from controller import Controller                   # noqa: E402
 from coverage_planner import plan_coverage          # noqa: E402
 from motor_map import MotorMap                      # noqa: E402
-from tag_measurement import measure                 # noqa: E402  (HW3: /tf -> range, bearing, view)
+from tag_measurement import measure                 # noqa: E402  (HW3)
 from visibility import VisibilityModel, load_config  # noqa: E402
 
 LOG_PERIOD_S = 0.1
@@ -112,7 +105,6 @@ class HW5Node(Node):
         self.wheels = (0.0, 0.0)
         self.turn_end = None
         self.turn_timer = None
-        self.turn_angle = 0.0
         self.finish_reason = None
         self.done = False
         self.last_log = 0.0
@@ -239,7 +231,7 @@ class HW5Node(Node):
                       f'planned start pose', flush=True)
                 if self.args.init_from_tags:
                     loc.reset(sol[0], sol[1] + np.diag([1e-4, 1e-4, math.radians(1) ** 2]))
-                    for f in self.init_frames:          # robot stood still: fuse them all
+                    for f in self.init_frames:
                         loc.update_frame(f)
                     ok = loc.position_std_max() < 0.03 and loc.std[2] < math.radians(3)
                 elif d > 0.10 or dyaw > 10:
@@ -268,10 +260,9 @@ class HW5Node(Node):
         cmd = self.ctl.tick(now)
         if cmd.kind == 'turn':
             left, right, dur = self.motor.spin(cmd.angle)
-            self.turn_end, self.turn_angle = now + dur, cmd.angle
+            self.turn_end = now + dur
             self.wheels = (left, right)
-            # A one-shot timer ends the spin on time. Waiting for the next tick
-            # would add 0-50 ms of spinning, i.e. up to 6.6 deg at 132 deg/s (CW).
+            # a one-shot timer ends the spin on time (the next tick could be 50 ms late)
             self.turn_timer = self.create_timer(dur, self.end_turn)
             print(f'[{now - self.run_started:6.1f}s] {cmd.source}: turn {math.degrees(self.ctl.pending_angle):+.1f} '
                   f'deg (commanded {math.degrees(cmd.angle):+.1f} deg, {dur:.2f} s)', flush=True)
@@ -280,7 +271,7 @@ class HW5Node(Node):
                 self.wheels = (0.0, 0.0)
         elif cmd.kind == 'drive':
             left, right, w = self.motor.drive(cmd.v, cmd.omega)
-            cmd.omega = w                   # the EKF predicts what was actually commanded
+            cmd.omega = w                   # the EKF predicts the limited omega
             self.wheels = (left, right)
         else:
             self.wheels = (0.0, 0.0)
@@ -300,7 +291,7 @@ class HW5Node(Node):
             return
         self.wheels = (0.0, 0.0)
         self.send(0, 0)
-        self.ctl.on_turn_done(time.time(), self.turn_angle)
+        self.ctl.on_turn_done(time.time())
         self.turn_end = None
 
     # -------------------------------------------------------------- output
