@@ -1,0 +1,9 @@
+{
+  "run": "full_run2",
+  "duration_s": 373.9,
+  "estimated_path_coverage": {
+    "guaranteed_rect_pct": 100.0,
+    "region_pct": 100.0,
+    "field_pct": 81.79
+  }
+}
